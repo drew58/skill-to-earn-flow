@@ -8,8 +8,12 @@ export const Route = createFileRoute("/terms")({
   head: () => ({
     meta: [
       { title: "Terms of Service — Angie" },
-      { name: "description", content: "Terms of Service for Angie, the AI income execution platform." },
+      { name: "description", content: "Terms of Service for Angie, the AI income execution platform that turns your skills into weekly income." },
+      { property: "og:title", content: "Terms of Service — Angie" },
+      { property: "og:description", content: "Read Angie's Terms of Service." },
+      { property: "og:url", content: "https://skill-to-earn-flow.lovable.app/terms" },
     ],
+    links: [{ rel: "canonical", href: "https://skill-to-earn-flow.lovable.app/terms" }],
   }),
   component: TermsPage,
 });
