@@ -8,8 +8,12 @@ export const Route = createFileRoute("/refund")({
   head: () => ({
     meta: [
       { title: "Refund Policy — Angie" },
-      { name: "description", content: "Refund Policy for Angie subscriptions. 7-day money-back guarantee." },
+      { name: "description", content: "Angie's 7-day money-back guarantee. Simple, no-questions-asked refunds on Pro and Accelerator subscriptions." },
+      { property: "og:title", content: "Refund Policy — Angie" },
+      { property: "og:description", content: "7-day money-back guarantee on all Angie subscriptions." },
+      { property: "og:url", content: "https://skill-to-earn-flow.lovable.app/refund" },
     ],
+    links: [{ rel: "canonical", href: "https://skill-to-earn-flow.lovable.app/refund" }],
   }),
   component: RefundPage,
 });

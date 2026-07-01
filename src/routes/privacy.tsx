@@ -8,8 +8,12 @@ export const Route = createFileRoute("/privacy")({
   head: () => ({
     meta: [
       { title: "Privacy Policy — Angie" },
-      { name: "description", content: "Privacy Policy for Angie, the AI income execution platform." },
+      { name: "description", content: "How Angie collects, uses, and protects your data. GDPR-friendly privacy practices for our AI income platform." },
+      { property: "og:title", content: "Privacy Policy — Angie" },
+      { property: "og:description", content: "How Angie collects, uses, and protects your data." },
+      { property: "og:url", content: "https://skill-to-earn-flow.lovable.app/privacy" },
     ],
+    links: [{ rel: "canonical", href: "https://skill-to-earn-flow.lovable.app/privacy" }],
   }),
   component: PrivacyPage,
 });
