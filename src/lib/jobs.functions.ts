@@ -7,7 +7,7 @@ export type LiveJob = {
   company: string;
   location: string;
   url: string;
-  source: "RemoteOK" | "Remotive";
+  source: "RemoteOK" | "Remotive" | "Arbeitnow" | "Jobicy";
   tags: string[];
   salary?: string;
   postedAt?: string;
@@ -103,16 +103,72 @@ async function fetchRemotive(query: string): Promise<LiveJob[]> {
   }
 }
 
+async function fetchArbeitnow(query: string): Promise<LiveJob[]> {
+  try {
+    const res = await fetch("https://www.arbeitnow.com/api/job-board-api");
+    if (!res.ok) return [];
+    const data = (await res.json()) as { data: Array<{ slug: string; title: string; company_name: string; location: string; url: string; tags?: string[]; remote?: boolean; created_at?: number; description?: string }> };
+    const q = query.toLowerCase();
+    return (data.data ?? [])
+      .filter((j) => !q || `${j.title} ${j.company_name} ${(j.tags ?? []).join(" ")}`.toLowerCase().includes(q))
+      .slice(0, 30)
+      .map((j) => ({
+        id: `arb-${j.slug}`,
+        title: j.title,
+        company: j.company_name,
+        location: j.location || (j.remote ? "Remote" : "—"),
+        url: j.url,
+        source: "Arbeitnow" as const,
+        tags: (j.tags ?? []).slice(0, 5),
+        postedAt: j.created_at ? new Date(j.created_at * 1000).toISOString() : undefined,
+      }));
+  } catch {
+    return [];
+  }
+}
+
+async function fetchJobicy(query: string): Promise<LiveJob[]> {
+  try {
+    const url = query
+      ? `https://jobicy.com/api/v2/remote-jobs?count=30&tag=${encodeURIComponent(query)}`
+      : `https://jobicy.com/api/v2/remote-jobs?count=30`;
+    const res = await fetch(url);
+    if (!res.ok) return [];
+    const data = (await res.json()) as { jobs?: Array<{ id: number | string; jobTitle: string; companyName: string; jobGeo?: string; url: string; jobIndustry?: string[]; annualSalaryMin?: number; annualSalaryMax?: number; salaryCurrency?: string; pubDate?: string; companyLogo?: string }> };
+    return (data.jobs ?? []).map((j) => ({
+      id: `jbc-${j.id}`,
+      title: j.jobTitle,
+      company: j.companyName,
+      location: j.jobGeo || "Remote",
+      url: j.url,
+      source: "Jobicy" as const,
+      tags: (j.jobIndustry ?? []).slice(0, 5),
+      salary: j.annualSalaryMin && j.annualSalaryMax ? `${j.salaryCurrency ?? "$"}${Math.round(j.annualSalaryMin / 1000)}k–${Math.round(j.annualSalaryMax / 1000)}k` : undefined,
+      postedAt: j.pubDate,
+      logo: j.companyLogo,
+    }));
+  } catch {
+    return [];
+  }
+}
+
 export const fetchLiveJobs = createServerFn({ method: "GET" })
   .inputValidator((data: unknown) => inputSchema.parse(data ?? {}))
   .handler(async ({ data }) => {
-    const [a, b] = await Promise.all([fetchRemoteOK(data.query), fetchRemotive(data.query)]);
-    // Interleave for variety
+    const [a, b, c, d] = await Promise.all([
+      fetchRemoteOK(data.query),
+      fetchRemotive(data.query),
+      fetchArbeitnow(data.query),
+      fetchJobicy(data.query),
+    ]);
+    // Interleave for source variety
     const merged: LiveJob[] = [];
-    const max = Math.max(a.length, b.length);
+    const max = Math.max(a.length, b.length, c.length, d.length);
     for (let i = 0; i < max; i++) {
       if (a[i]) merged.push(a[i]);
       if (b[i]) merged.push(b[i]);
+      if (c[i]) merged.push(c[i]);
+      if (d[i]) merged.push(d[i]);
     }
     return { jobs: merged.slice(0, data.limit), fetchedAt: new Date().toISOString() };
   });
