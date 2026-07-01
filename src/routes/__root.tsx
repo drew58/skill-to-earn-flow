@@ -74,6 +74,7 @@ export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()(
       { property: "og:type", content: "website" },
       { name: "twitter:card", content: "summary_large_image" },
       { name: "theme-color", content: "#0B1020" },
+      { name: "google-site-verification", content: "3kOKJfD7oUOId0QiqllJNaP-Q7LcILZVdVk4w26BVN8" },
     ],
     links: [
       { rel: "stylesheet", href: appCss },
