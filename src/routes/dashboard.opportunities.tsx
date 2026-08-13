@@ -100,26 +100,31 @@ function OpportunityExplorer() {
       });
   }, [user]);
 
-  // Debounced query for live jobs API
-  const [debouncedQuery, setDebouncedQuery] = useState("");
+  // Manual job search (explicit submit) + debounced typing
+  const [jobQuery, setJobQuery] = useState("");
+  const [submittedJobQuery, setSubmittedJobQuery] = useState<string | null>(null);
+  const [strict, setStrict] = useState(true);
   useEffect(() => {
-    const t = setTimeout(() => setDebouncedQuery(query.trim()), 350);
+    const t = setTimeout(() => {
+      if (jobQuery.trim().length >= 2) setSubmittedJobQuery(jobQuery.trim());
+      if (jobQuery.trim() === "") setSubmittedJobQuery(null);
+    }, 500);
     return () => clearTimeout(t);
-  }, [query]);
+  }, [jobQuery]);
 
   // Default seed for live jobs: best pick or top opportunity name
   const liveSeed = useMemo(() => {
-    if (debouncedQuery) return debouncedQuery;
-    if (bestPick?.name) return bestPick.name.split(/[—\-:,]/)[0].trim().slice(0, 40);
-    if (planOpps[0]?.name) return planOpps[0].name.split(/[—\-:,]/)[0].trim().slice(0, 40);
+    if (submittedJobQuery) return submittedJobQuery;
+    if (bestPick?.name) return bestPick.name.split(/[—\-:,]/)[0].trim().slice(0, 60);
+    if (planOpps[0]?.name) return planOpps[0].name.split(/[—\-:,]/)[0].trim().slice(0, 60);
     return "";
-  }, [debouncedQuery, bestPick, planOpps]);
+  }, [submittedJobQuery, bestPick, planOpps]);
 
   const fetchJobs = useServerFn(fetchLiveJobs);
   const liveJobs = useQuery({
-    queryKey: ["live-jobs", liveSeed],
-    queryFn: () => fetchJobs({ data: { query: liveSeed, limit: 24 } }),
-    staleTime: 5 * 60_000,
+    queryKey: ["live-jobs", liveSeed, strict],
+    queryFn: () => fetchJobs({ data: { query: liveSeed, limit: 36, strict } }),
+    staleTime: 3 * 60_000,
     refetchOnWindowFocus: false,
   });
 
