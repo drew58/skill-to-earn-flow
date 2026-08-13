@@ -100,26 +100,31 @@ function OpportunityExplorer() {
       });
   }, [user]);
 
-  // Debounced query for live jobs API
-  const [debouncedQuery, setDebouncedQuery] = useState("");
+  // Manual job search (explicit submit) + debounced typing
+  const [jobQuery, setJobQuery] = useState("");
+  const [submittedJobQuery, setSubmittedJobQuery] = useState<string | null>(null);
+  const [strict, setStrict] = useState(true);
   useEffect(() => {
-    const t = setTimeout(() => setDebouncedQuery(query.trim()), 350);
+    const t = setTimeout(() => {
+      if (jobQuery.trim().length >= 2) setSubmittedJobQuery(jobQuery.trim());
+      if (jobQuery.trim() === "") setSubmittedJobQuery(null);
+    }, 500);
     return () => clearTimeout(t);
-  }, [query]);
+  }, [jobQuery]);
 
   // Default seed for live jobs: best pick or top opportunity name
   const liveSeed = useMemo(() => {
-    if (debouncedQuery) return debouncedQuery;
-    if (bestPick?.name) return bestPick.name.split(/[—\-:,]/)[0].trim().slice(0, 40);
-    if (planOpps[0]?.name) return planOpps[0].name.split(/[—\-:,]/)[0].trim().slice(0, 40);
+    if (submittedJobQuery) return submittedJobQuery;
+    if (bestPick?.name) return bestPick.name.split(/[—\-:,]/)[0].trim().slice(0, 60);
+    if (planOpps[0]?.name) return planOpps[0].name.split(/[—\-:,]/)[0].trim().slice(0, 60);
     return "";
-  }, [debouncedQuery, bestPick, planOpps]);
+  }, [submittedJobQuery, bestPick, planOpps]);
 
   const fetchJobs = useServerFn(fetchLiveJobs);
   const liveJobs = useQuery({
-    queryKey: ["live-jobs", liveSeed],
-    queryFn: () => fetchJobs({ data: { query: liveSeed, limit: 24 } }),
-    staleTime: 5 * 60_000,
+    queryKey: ["live-jobs", liveSeed, strict],
+    queryFn: () => fetchJobs({ data: { query: liveSeed, limit: 36, strict } }),
+    staleTime: 3 * 60_000,
     refetchOnWindowFocus: false,
   });
 
@@ -246,13 +251,18 @@ function OpportunityExplorer() {
                   <div className="mt-1 font-semibold">{o.name}</div>
                   <div className="mt-1 text-sm text-white/70">{o.why}</div>
                   {o.effort && <div className="mt-3 text-xs text-[#5B8CFF]">Effort: {o.effort}</div>}
-                  <a
-                    href={`https://www.google.com/search?q=${encodeURIComponent(o.name + " freelance jobs")}`}
-                    target="_blank" rel="noopener noreferrer"
+                  <button
+                    type="button"
+                    onClick={() => {
+                      const seed = o.name.split(/[—\-:,]/)[0].trim().slice(0, 60);
+                      setJobQuery(seed);
+                      setSubmittedJobQuery(seed);
+                      document.getElementById("live-jobs")?.scrollIntoView({ behavior: "smooth", block: "start" });
+                    }}
                     className="mt-3 inline-flex items-center gap-1 text-xs text-[#A78BFA] hover:underline"
                   >
                     Search live listings <ExternalLink className="h-3 w-3" />
-                  </a>
+                  </button>
                 </GlassCard>
               ))}
             </div>
@@ -260,15 +270,56 @@ function OpportunityExplorer() {
         </section>
       )}
 
-      {/* Live Jobs (real-time from RemoteOK + Remotive) */}
-      <section>
+      {/* Live Jobs — real-time aggregation across 9 job boards */}
+      <section id="live-jobs" className="scroll-mt-24">
         <SectionHeader
           icon={Radio}
           eyebrow={liveSeed ? `Live · "${liveSeed}"` : "Live"}
           title="Real-time job feed"
-          subtitle="Fresh remote roles from RemoteOK and Remotive. Search above to filter."
+          subtitle="Matched across RemoteOK, Remotive, Arbeitnow, Jobicy, Himalayas, WeWorkRemotely, The Muse, Remote.io and HN Hiring."
         />
-        {liveJobs.isLoading ? (
+
+        {/* Manual job search */}
+        <form
+          onSubmit={(e) => {
+            e.preventDefault();
+            setSubmittedJobQuery(jobQuery.trim() || null);
+            liveJobs.refetch();
+          }}
+          className="mb-4 flex flex-col gap-2 sm:flex-row"
+        >
+          <div className="relative flex-1">
+            <Search className="absolute left-4 top-1/2 h-4 w-4 -translate-y-1/2 text-white/40" />
+            <input
+              value={jobQuery}
+              onChange={(e) => setJobQuery(e.target.value)}
+              placeholder="Search live jobs — e.g. “react developer”, “virtual assistant”, “copywriter”"
+              className="w-full rounded-2xl border border-white/10 bg-white/[0.04] py-3 pl-11 pr-4 text-sm text-white placeholder:text-white/40 outline-none transition-all focus:border-[#5B8CFF]/60 focus:bg-white/[0.06] focus:ring-2 focus:ring-[#5B8CFF]/30"
+            />
+          </div>
+          <button
+            type="button"
+            onClick={() => setStrict((s) => !s)}
+            className={cn(
+              "inline-flex items-center justify-center gap-2 rounded-2xl border px-4 py-3 text-sm font-medium transition-all",
+              strict
+                ? "border-[#22C55E]/50 bg-[#22C55E]/15 text-white"
+                : "border-white/10 bg-white/[0.04] text-white/60 hover:text-white",
+            )}
+            title="Only show jobs that match your search terms"
+          >
+            <Filter className="h-4 w-4" /> Exact match
+          </button>
+          <button
+            type="submit"
+            disabled={liveJobs.isFetching}
+            className="inline-flex items-center justify-center gap-2 rounded-2xl border border-[#5B8CFF]/50 bg-[#5B8CFF]/15 px-5 py-3 text-sm font-medium text-white transition-all hover:bg-[#5B8CFF]/25 disabled:opacity-50"
+          >
+            {liveJobs.isFetching ? "Searching…" : "Search jobs"}
+          </button>
+        </form>
+
+        {liveJobs.isFetching ? (
           <div className="grid gap-3 md:grid-cols-2 xl:grid-cols-3">
             {Array.from({ length: 6 }).map((_, i) => (
               <GlassCard key={i} className="h-36 animate-pulse opacity-50" />
@@ -282,12 +333,15 @@ function OpportunityExplorer() {
           </div>
         ) : (
           <GlassCard className="py-10 text-center text-sm text-white/50">
-            No live jobs found for that search. Try a different keyword.
+            No live jobs matched “{liveSeed}”. Try a broader keyword or turn off Exact match.
           </GlassCard>
         )}
         {liveJobs.data?.fetchedAt && (
-          <div className="mt-3 text-right text-[10px] uppercase tracking-wider text-white/30">
-            Updated {new Date(liveJobs.data.fetchedAt).toLocaleTimeString()}
+          <div className="mt-3 flex flex-wrap items-center justify-between gap-2 text-[10px] uppercase tracking-wider text-white/30">
+            <span>
+              {liveJobs.data.total} matches · {liveJobs.data.sources.length} sources
+            </span>
+            <span>Updated {new Date(liveJobs.data.fetchedAt).toLocaleTimeString()}</span>
           </div>
         )}
       </section>
