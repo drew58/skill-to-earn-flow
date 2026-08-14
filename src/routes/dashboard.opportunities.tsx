@@ -6,7 +6,7 @@ import { useServerFn } from "@tanstack/react-start";
 import {
   Search, Sparkles, Bookmark, BookmarkCheck, ExternalLink, Filter, Lock,
   Briefcase, Code2, PenTool, Megaphone, GraduationCap, Camera, Headphones,
-  TrendingUp, Zap, Globe2, Building2, ShoppingBag, Wand2, Radio, MapPin, Building,
+  TrendingUp, Zap, Globe2, Building2, ShoppingBag, Wand2, Radio, MapPin, Building, X,
 } from "lucide-react";
 import { GlassCard } from "@/components/angie/GlassCard";
 import { supabase } from "@/integrations/supabase/client";
@@ -104,13 +104,20 @@ function OpportunityExplorer() {
   const [jobQuery, setJobQuery] = useState("");
   const [submittedJobQuery, setSubmittedJobQuery] = useState<string | null>(null);
   const [strict, setStrict] = useState(true);
+  const isSearching = !!submittedJobQuery;
   useEffect(() => {
     const t = setTimeout(() => {
       if (jobQuery.trim().length >= 2) setSubmittedJobQuery(jobQuery.trim());
       if (jobQuery.trim() === "") setSubmittedJobQuery(null);
-    }, 500);
+    }, 350);
     return () => clearTimeout(t);
   }, [jobQuery]);
+
+  const clearJobSearch = () => {
+    setJobQuery("");
+    setSubmittedJobQuery(null);
+  };
+
 
   // Default seed for live jobs: best pick or top opportunity name
   const liveSeed = useMemo(() => {
@@ -228,7 +235,7 @@ function OpportunityExplorer() {
       </motion.div>
 
       {/* From your latest plan */}
-      {(planOpps.length > 0 || bestPick) && (
+      {!isSearching && (planOpps.length > 0 || bestPick) && (
         <section>
           <SectionHeader
             icon={Sparkles}
@@ -319,6 +326,34 @@ function OpportunityExplorer() {
           </button>
         </form>
 
+        {isSearching && (
+          <div className="mb-4 flex flex-wrap items-center gap-2">
+            <span className="inline-flex items-center gap-2 rounded-full border border-[#5B8CFF]/40 bg-[#5B8CFF]/12 px-3 py-1.5 text-xs text-white">
+              <Search className="h-3.5 w-3.5 text-[#A78BFA]" />
+              Searching “{submittedJobQuery}”
+              {liveJobs.data && !liveJobs.isFetching && (
+                <span className="text-white/50">· {liveJobs.data.total} results</span>
+              )}
+              <button
+                type="button"
+                onClick={clearJobSearch}
+                aria-label="Clear search"
+                className="ml-1 rounded-full p-0.5 text-white/60 transition-colors hover:bg-white/10 hover:text-white"
+              >
+                <X className="h-3.5 w-3.5" />
+              </button>
+            </span>
+            <button
+              type="button"
+              onClick={clearJobSearch}
+              className="text-xs text-white/50 underline-offset-2 hover:text-white hover:underline"
+            >
+              Back to browsing
+            </button>
+          </div>
+        )}
+
+
         {liveJobs.isFetching ? (
           <div className="grid gap-3 md:grid-cols-2 xl:grid-cols-3">
             {Array.from({ length: 6 }).map((_, i) => (
@@ -348,6 +383,8 @@ function OpportunityExplorer() {
 
 
 
+      {!isSearching && (
+        <>
       {/* AI Recommendations */}
       <section>
         <SectionHeader
@@ -476,6 +513,9 @@ function OpportunityExplorer() {
           )}
         </AnimatePresence>
       </section>
+        </>
+      )}
+
     </div>
   );
 }
