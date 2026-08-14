@@ -6,7 +6,7 @@ import { useServerFn } from "@tanstack/react-start";
 import {
   Search, Sparkles, Bookmark, BookmarkCheck, ExternalLink, Filter, Lock,
   Briefcase, Code2, PenTool, Megaphone, GraduationCap, Camera, Headphones,
-  TrendingUp, Zap, Globe2, Building2, ShoppingBag, Wand2, Radio, MapPin, Building,
+  TrendingUp, Zap, Globe2, Building2, ShoppingBag, Wand2, Radio, MapPin, Building, X,
 } from "lucide-react";
 import { GlassCard } from "@/components/angie/GlassCard";
 import { supabase } from "@/integrations/supabase/client";
@@ -235,7 +235,7 @@ function OpportunityExplorer() {
       </motion.div>
 
       {/* From your latest plan */}
-      {(planOpps.length > 0 || bestPick) && (
+      {!isSearching && (planOpps.length > 0 || bestPick) && (
         <section>
           <SectionHeader
             icon={Sparkles}
