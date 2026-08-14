@@ -317,13 +317,24 @@ function OpportunityExplorer() {
           >
             <Filter className="h-4 w-4" /> Exact match
           </button>
-          <button
-            type="submit"
-            disabled={liveJobs.isFetching}
-            className="inline-flex items-center justify-center gap-2 rounded-2xl border border-[#5B8CFF]/50 bg-[#5B8CFF]/15 px-5 py-3 text-sm font-medium text-white transition-all hover:bg-[#5B8CFF]/25 disabled:opacity-50"
-          >
-            {liveJobs.isFetching ? "Searching…" : "Search jobs"}
-          </button>
+          {isSearching ? (
+            <button
+              type="button"
+              onClick={clearJobSearch}
+              className="inline-flex items-center justify-center gap-2 rounded-2xl border border-white/15 bg-white/[0.06] px-5 py-3 text-sm font-medium text-white transition-all hover:bg-white/[0.1]"
+            >
+              <X className="h-4 w-4" /> Clear search
+            </button>
+          ) : (
+            <button
+              type="submit"
+              disabled={liveJobs.isFetching}
+              className="inline-flex items-center justify-center gap-2 rounded-2xl border border-[#5B8CFF]/50 bg-[#5B8CFF]/15 px-5 py-3 text-sm font-medium text-white transition-all hover:bg-[#5B8CFF]/25 disabled:opacity-50"
+            >
+              {liveJobs.isFetching ? "Searching…" : "Search jobs"}
+            </button>
+          )}
+
         </form>
 
         {isSearching && (
