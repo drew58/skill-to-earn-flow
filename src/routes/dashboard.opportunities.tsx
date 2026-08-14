@@ -104,13 +104,20 @@ function OpportunityExplorer() {
   const [jobQuery, setJobQuery] = useState("");
   const [submittedJobQuery, setSubmittedJobQuery] = useState<string | null>(null);
   const [strict, setStrict] = useState(true);
+  const isSearching = !!submittedJobQuery;
   useEffect(() => {
     const t = setTimeout(() => {
       if (jobQuery.trim().length >= 2) setSubmittedJobQuery(jobQuery.trim());
       if (jobQuery.trim() === "") setSubmittedJobQuery(null);
-    }, 500);
+    }, 350);
     return () => clearTimeout(t);
   }, [jobQuery]);
+
+  const clearJobSearch = () => {
+    setJobQuery("");
+    setSubmittedJobQuery(null);
+  };
+
 
   // Default seed for live jobs: best pick or top opportunity name
   const liveSeed = useMemo(() => {
