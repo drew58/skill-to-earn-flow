@@ -348,6 +348,8 @@ function OpportunityExplorer() {
 
 
 
+      {!isSearching && (
+        <>
       {/* AI Recommendations */}
       <section>
         <SectionHeader
@@ -476,6 +478,9 @@ function OpportunityExplorer() {
           )}
         </AnimatePresence>
       </section>
+        </>
+      )}
+
     </div>
   );
 }
