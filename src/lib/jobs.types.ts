@@ -7,7 +7,8 @@ export type JobSource =
   | "WeWorkRemotely"
   | "The Muse"
   | "HN Hiring"
-  | "Remote.io";
+  | "Remote.io"
+  | "The Jobs API sample";
 
 export type LiveJob = {
   id: string;
