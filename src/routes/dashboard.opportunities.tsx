@@ -1,7 +1,7 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { useEffect, useMemo, useState } from "react";
 import { motion, AnimatePresence } from "framer-motion";
-import { useQuery } from "@tanstack/react-query";
+import { useInfiniteQuery, useQuery } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
 import {
   Search, Sparkles, Bookmark, BookmarkCheck, ExternalLink, Filter, Lock,
@@ -14,6 +14,7 @@ import { useAuth } from "@/lib/auth";
 import { useSubscription } from "@/hooks/use-subscription";
 import { cn } from "@/lib/utils";
 import { toast } from "sonner";
+import { fetchSampleJobs } from "@/lib/sample-jobs";
 import { fetchLiveJobs, type LiveJob } from "@/lib/jobs.functions";
 
 export const Route = createFileRoute("/dashboard/opportunities")({
@@ -100,17 +101,26 @@ function OpportunityExplorer() {
   }, [user]);
 
   // Manual job search (explicit submit) + debounced typing
-  const [jobQuery, setJobQuery] = useState("");
-  const [submittedJobQuery, setSubmittedJobQuery] = useState<string | null>(null);
+  // Only send titles submitted in sample mode to the external sample endpoint.
+  const [sample, setSample] = useState(false);
+  const [liveTitle, setLiveTitle] = useState("");
+  const [sampleTitle, setSampleTitle] = useState("");
+  const [liveQuery, setLiveQuery] = useState<string | null>(null);
+  const [sampleQuery, setSampleQuery] = useState<string | null>(null);
+  const jobQuery = sample ? sampleTitle : liveTitle;
+  const setJobQuery = sample ? setSampleTitle : setLiveTitle;
+  const submittedJobQuery = sample ? sampleQuery : liveQuery;
+  const setSubmittedJobQuery = sample ? setSampleQuery : setLiveQuery;
   const [strict, setStrict] = useState(false);
   const isSearching = !!submittedJobQuery;
   useEffect(() => {
+    if (sample) return;
     const t = setTimeout(() => {
-      if (jobQuery.trim().length >= 2) setSubmittedJobQuery(jobQuery.trim());
-      if (jobQuery.trim() === "") setSubmittedJobQuery(null);
+      if (liveTitle.trim().length >= 2) setLiveQuery(liveTitle.trim());
+      if (liveTitle.trim() === "") setLiveQuery(null);
     }, 350);
     return () => clearTimeout(t);
-  }, [jobQuery]);
+  }, [liveTitle, sample]);
 
   const clearJobSearch = () => {
     setJobQuery("");
@@ -126,17 +136,17 @@ function OpportunityExplorer() {
     }, 0);
   };
 
-
   // Default seed for live jobs: best pick or top opportunity name
   const liveSeed = useMemo(() => {
-    if (submittedJobQuery) return submittedJobQuery;
+    if (liveQuery) return liveQuery;
     if (bestPick?.name) return bestPick.name.split(/[—\-:,]/)[0].trim().slice(0, 60);
     if (planOpps[0]?.name) return planOpps[0].name.split(/[—\-:,]/)[0].trim().slice(0, 60);
     return "";
-  }, [submittedJobQuery, bestPick, planOpps]);
+  }, [liveQuery, bestPick, planOpps]);
 
   const fetchJobs = useServerFn(fetchLiveJobs);
   const liveJobs = useQuery({
+    enabled: !sample,
     queryKey: ["live-jobs", liveSeed, strict],
     queryFn: () => fetchJobs({ data: { query: liveSeed, limit: 36, strict } }),
     staleTime: 3 * 60_000,
@@ -231,7 +241,8 @@ function OpportunityExplorer() {
                   <input
                     value={jobQuery}
                     onChange={(event) => setJobQuery(event.target.value)}
-                    placeholder="Search real-time jobs…"
+                    maxLength={sample ? 100 : undefined}
+                    placeholder={sample ? "Search US job titles" : "Search real-time jobs…"}
                     className="w-full rounded-2xl border border-white/10 bg-white/[0.04] py-3.5 pl-11 pr-4 text-sm text-white placeholder:text-white/40 outline-none transition-all focus:border-[#5B8CFF]/60 focus:bg-white/[0.06] focus:ring-2 focus:ring-[#5B8CFF]/30"
                   />
                 </div>
@@ -289,8 +300,9 @@ function OpportunityExplorer() {
                     type="button"
                     onClick={() => {
                       const seed = o.name.split(/[—\-:,]/)[0].trim().slice(0, 60);
-                      setJobQuery(seed);
-                      setSubmittedJobQuery(seed);
+                      setSample(false);
+                      setLiveTitle(seed);
+                      setLiveQuery(seed);
                       document.getElementById("live-jobs")?.scrollIntoView({ behavior: "smooth", block: "start" });
                     }}
                     className="mt-3 inline-flex items-center gap-1 text-xs text-[#A78BFA] hover:underline"
@@ -308,56 +320,77 @@ function OpportunityExplorer() {
       <section id="live-jobs" className="scroll-mt-24">
         <SectionHeader
           icon={Radio}
-          eyebrow={liveSeed ? `Live · "${liveSeed}"` : "Live"}
-          title="Real-time job feed"
-          subtitle="Matched across RemoteOK, Remotive, Arbeitnow, Jobicy, Himalayas, WeWorkRemotely, The Muse, Remote.io and HN Hiring."
+          eyebrow={sample ? "US sample" : liveSeed ? `Live · "${liveSeed}"` : "Live"}
+          title={sample ? "Sample jobs" : "Real-time job feed"}
+          subtitle={
+            sample
+              ? "Search a shared US sample by title. It refreshes daily at midnight UTC. No API key needed."
+              : "Matched across RemoteOK, Remotive, Arbeitnow, Jobicy, Himalayas, WeWorkRemotely, The Muse, Remote.io and HN Hiring."
+          }
         />
+        <button
+          type="button"
+          className="mb-4 text-sm text-[#A78BFA] hover:underline"
+          aria-pressed={sample}
+          onClick={() => setSample(!sample)}
+        >
+          {sample ? "Back to live jobs" : "Try with free sample jobs"}
+        </button>
 
         {/* Manual job search */}
-        {!isSearching && <form
-          onSubmit={(e) => {
-            e.preventDefault();
-            submitJobSearch();
-          }}
-          className="mb-4 flex flex-col gap-2 sm:flex-row"
-        >
-          <div className="relative flex-1">
-            <Search className="absolute left-4 top-1/2 h-4 w-4 -translate-y-1/2 text-white/40" />
-            <input
-              value={jobQuery}
-              onChange={(e) => setJobQuery(e.target.value)}
-              placeholder="Search live jobs — e.g. “react developer”, “virtual assistant”, “copywriter”"
-              className="w-full rounded-2xl border border-white/10 bg-white/[0.04] py-3 pl-11 pr-4 text-sm text-white placeholder:text-white/40 outline-none transition-all focus:border-[#5B8CFF]/60 focus:bg-white/[0.06] focus:ring-2 focus:ring-[#5B8CFF]/30"
-            />
-          </div>
-          <button
-            type="button"
-            onClick={() => setStrict((s) => !s)}
-            className={cn(
-              "inline-flex items-center justify-center gap-2 rounded-2xl border px-4 py-3 text-sm font-medium transition-all",
-              strict
-                ? "border-[#22C55E]/50 bg-[#22C55E]/15 text-white"
-                : "border-white/10 bg-white/[0.04] text-white/60 hover:text-white",
+        {!isSearching && (
+          <form
+            onSubmit={(e) => {
+              e.preventDefault();
+              submitJobSearch();
+            }}
+            className="mb-4 flex flex-col gap-2 sm:flex-row"
+          >
+            <div className="relative flex-1">
+              <Search className="absolute left-4 top-1/2 h-4 w-4 -translate-y-1/2 text-white/40" />
+              <input
+                value={jobQuery}
+                onChange={(e) => setJobQuery(e.target.value)}
+                maxLength={sample ? 100 : undefined}
+                placeholder={
+                  sample
+                    ? "Try engineer or driver"
+                    : "Search live jobs — e.g. “react developer”, “virtual assistant”, “copywriter”"
+                }
+                className="w-full rounded-2xl border border-white/10 bg-white/[0.04] py-3 pl-11 pr-4 text-sm text-white placeholder:text-white/40 outline-none transition-all focus:border-[#5B8CFF]/60 focus:bg-white/[0.06] focus:ring-2 focus:ring-[#5B8CFF]/30"
+              />
+            </div>
+            {!sample && (
+              <button
+                type="button"
+                onClick={() => setStrict((s) => !s)}
+                className={cn(
+                  "inline-flex items-center justify-center gap-2 rounded-2xl border px-4 py-3 text-sm font-medium transition-all",
+                  strict
+                    ? "border-[#22C55E]/50 bg-[#22C55E]/15 text-white"
+                    : "border-white/10 bg-white/[0.04] text-white/60 hover:text-white",
+                )}
+                title="Only show jobs that match your search terms"
+              >
+                <Filter className="h-4 w-4" /> Exact match
+              </button>
             )}
-            title="Only show jobs that match your search terms"
-          >
-            <Filter className="h-4 w-4" /> Exact match
-          </button>
-          <button
-            type="submit"
-            disabled={jobQuery.trim().length < 2}
-            className="inline-flex items-center justify-center gap-2 rounded-2xl border border-[#5B8CFF]/50 bg-[#5B8CFF]/15 px-5 py-3 text-sm font-medium text-white transition-all hover:bg-[#5B8CFF]/25 disabled:cursor-not-allowed disabled:opacity-40"
-          >
-            <Search className="h-4 w-4" /> Search jobs
-          </button>
-        </form>}
+            <button
+              type="submit"
+              disabled={jobQuery.trim().length < 2}
+              className="inline-flex items-center justify-center gap-2 rounded-2xl border border-[#5B8CFF]/50 bg-[#5B8CFF]/15 px-5 py-3 text-sm font-medium text-white transition-all hover:bg-[#5B8CFF]/25 disabled:cursor-not-allowed disabled:opacity-40"
+            >
+              <Search className="h-4 w-4" /> Search jobs
+            </button>
+          </form>
+        )}
 
         {isSearching && (
           <div className="mb-4 flex flex-wrap items-center gap-2">
             <span className="inline-flex items-center gap-2 rounded-full border border-[#5B8CFF]/40 bg-[#5B8CFF]/12 px-3 py-1.5 text-xs text-white">
               <Search className="h-3.5 w-3.5 text-[#A78BFA]" />
               Searching “{submittedJobQuery}”
-              {liveJobs.data && !liveJobs.isFetching && (
+              {!sample && liveJobs.data && !liveJobs.isFetching && (
                 <span className="text-white/50">· {liveJobs.data.total} results</span>
               )}
               <button
@@ -379,8 +412,9 @@ function OpportunityExplorer() {
           </div>
         )}
 
-
-        {liveJobs.isError ? (
+        {sample ? (
+          <SampleJobs title={submittedJobQuery ?? ""} />
+        ) : liveJobs.isError ? (
           <GlassCard className="py-10 text-center text-sm text-white/60">
             <p>Live job providers could not be reached.</p>
             <button type="button" onClick={() => liveJobs.refetch()} className="mt-3 text-[#A78BFA] hover:underline">
@@ -404,7 +438,7 @@ function OpportunityExplorer() {
             No live jobs matched “{liveSeed}”. Try a broader keyword or turn off Exact match.
           </GlassCard>
         )}
-        {liveJobs.data?.fetchedAt && (
+        {!sample && liveJobs.data?.fetchedAt && (
           <div className="mt-3 flex flex-wrap items-center justify-between gap-2 text-[10px] uppercase tracking-wider text-white/30">
             <span>
               {liveJobs.data.total} matches · {liveJobs.data.sources.length} sources
@@ -651,6 +685,64 @@ function OpportunityCard({
         </a>
       </div>
     </GlassCard>
+  );
+}
+
+function SampleJobs({ title }: { title: string }) {
+  const feed = useInfiniteQuery({
+    queryKey: ["sample-jobs", title],
+    initialPageParam: "",
+    queryFn: ({ pageParam, signal }) => fetchSampleJobs(title, pageParam, signal),
+    getNextPageParam: (page, _, __, cursors) =>
+      page.nextCursor && !cursors.includes(page.nextCursor) ? page.nextCursor : undefined,
+    refetchOnWindowFocus: false,
+    retry: false,
+  });
+  const first = feed.data?.pages[0];
+  const jobs = feed.data?.pages.flatMap((page) => page.jobs) ?? [];
+
+  return (
+    <div className="space-y-3">
+      {first && (
+        <p className="text-sm text-white/60" role="status">
+          {first.sample.matched} of {first.sample.size} US sample jobs from The{" "}
+          <a
+            href="https://thejobsapi.com/"
+            target="_blank"
+            rel="noopener noreferrer"
+            className="underline"
+          >
+            Jobs API
+          </a>
+        </p>
+      )}
+      <div className="grid gap-3 md:grid-cols-2 xl:grid-cols-3">
+        {jobs.map((job) => (
+          <LiveJobCard key={job.id} job={job} />
+        ))}
+      </div>
+      {feed.isFetching ? (
+        <p role="status">Loading sample jobs…</p>
+      ) : feed.isError ? (
+        <button
+          type="button"
+          className="text-sm text-[#A78BFA] hover:underline"
+          onClick={() => (feed.isFetchNextPageError ? feed.fetchNextPage() : feed.refetch())}
+        >
+          Could not load sample jobs. Try again
+        </button>
+      ) : feed.hasNextPage ? (
+        <button
+          type="button"
+          className="text-sm text-[#A78BFA] hover:underline"
+          onClick={() => feed.fetchNextPage()}
+        >
+          Load more sample jobs
+        </button>
+      ) : !jobs.length ? (
+        <p>No matches in this sample. Try a shorter title or switch back to live jobs.</p>
+      ) : null}
+    </div>
   );
 }
 
